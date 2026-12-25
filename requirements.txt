@@ -1,0 +1,8 @@
+# Initial dependency list; pin verified versions after integration.
+streamlit
+pypdf
+scikit-learn
+pandas
+matplotlib
+openai
+python-dotenv
