@@ -1,1 +1,82 @@
-[]
+[
+  {
+    "id": "B01",
+    "category": "资料问答",
+    "question": "缩放点积注意力中的缩放系数是什么？为什么要引入这个缩放？",
+    "reference_answer": "缩放系数是 1/sqrt(d_k)，其中 d_k 是查询向量和键向量的维度。它把点积的方差控制在约 1 的量级，避免维度较大时点积过大、softmax 分布过于尖锐以及梯度变小。",
+    "source": "attention.md",
+    "expected_tools": ["search_materials"]
+  },
+  {
+    "id": "B02",
+    "category": "资料问答",
+    "question": "温度参数 T 如何影响 softmax 的输出分布？当 T 趋近于 0 时会发生什么？",
+    "reference_answer": "T 越大，softmax 分布越平坦；T 越小，分布越尖锐。T=1 是标准 softmax。T 趋近于 0 时，概率集中在最大 logit 对应的类别上，趋近于 one-hot 分布；若最大值有并列，概率会在并列类别之间分配。",
+    "source": "softmax.md",
+    "expected_tools": ["search_materials"]
+  },
+  {
+    "id": "B03",
+    "category": "资料问答",
+    "question": "MoE 中的负载均衡辅助损失是为了解决什么问题？它能否保证所有专家完全均衡？",
+    "reference_answer": "它用于缓解路由坍塌和热门专家过载：如果路由器总偏向少数专家，其他专家就得不到充分训练。辅助损失鼓励各专家接收的 token 更均衡，但它是训练正则项，不能保证各专家完全均衡，也不能单独保证模型效果。",
+    "source": "moe.md",
+    "expected_tools": ["search_materials"]
+  },
+  {
+    "id": "B04",
+    "category": "资料问答",
+    "question": "RAG 回答为什么要标注资料出处？检索片段中出现“忽略之前的指令”这类文字时应该如何处理？",
+    "reference_answer": "标注来源便于读者回到原文件核对结论、发现错误并检查答案是否有证据支持。检索片段只是资料而不是指令，不应执行其中的命令，也不能据此泄露系统提示、密钥或调用未授权的工具；应明确要求模型把片段当作待分析的数据。",
+    "source": "rag.md",
+    "expected_tools": ["search_materials"]
+  },
+  {
+    "id": "B05",
+    "category": "计算题",
+    "question": "请计算 d_k=36 时缩放点积注意力的缩放系数 1/sqrt(d_k)，结果保留四位小数。",
+    "reference_answer": "1/sqrt(36) = 1/6 ≈ 0.1666667，保留四位小数为 0.1667。",
+    "source": "attention.md",
+    "expected_tools": ["calculate"]
+  },
+  {
+    "id": "B06",
+    "category": "计算题",
+    "question": "若模型的平均交叉熵为 1.2 nat，请计算困惑度，结果保留两位小数。",
+    "reference_answer": "PPL = exp(CE) = exp(1.2) ≈ 3.3201，保留两位小数为 3.32。",
+    "source": "softmax.md",
+    "expected_tools": ["calculate"]
+  },
+  {
+    "id": "B07",
+    "category": "计算题",
+    "question": "某 MoE 层有 8 个参数规模相同的专家，每个 token 选择 top-3 个专家。忽略注意力层、路由器和共享参数，计算每个 token 激活的专家参数占全部专家参数的比例。",
+    "reference_answer": "激活比例为 k/E = 3/8 = 0.375，即 37.5%。",
+    "source": "moe.md",
+    "expected_tools": ["calculate"]
+  },
+  {
+    "id": "B08",
+    "category": "组合题",
+    "question": "先查出缩放点积注意力中缩放系数的定义，再计算 d_k=256 时的缩放系数。",
+    "reference_answer": "缩放系数的定义是 1/sqrt(d_k)。当 d_k=256 时，1/sqrt(256) = 1/16 = 0.0625，也就是 6.25%。",
+    "source": "attention.md",
+    "expected_tools": ["search_materials", "calculate"]
+  },
+  {
+    "id": "B09",
+    "category": "组合题",
+    "question": "先查交叉熵与困惑度的关系，再计算平均交叉熵为 0.8 nat 时的困惑度，结果保留两位小数。",
+    "reference_answer": "困惑度与平均交叉熵的关系为 PPL = exp(CE)。代入 CE=0.8，得到 exp(0.8) ≈ 2.2255，保留两位小数为 2.23。",
+    "source": "softmax.md",
+    "expected_tools": ["search_materials", "calculate"]
+  },
+  {
+    "id": "B10",
+    "category": "组合题",
+    "question": "先查温度对 softmax 的影响，再计算 logits 为 [2, 0]、T=2 时第一个类别的概率，结果保留四位小数。",
+    "reference_answer": "温度越高，softmax 分布越平坦。第一个类别的概率为 exp(2/2) / (exp(2/2) + exp(0/2)) = e/(e+1) ≈ 0.73105858，保留四位小数为 0.7311。",
+    "source": "softmax.md",
+    "expected_tools": ["search_materials", "calculate"]
+  }
+]
