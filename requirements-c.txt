@@ -1,0 +1,4 @@
+# UI/report dependencies only. Install requirements.txt for the integrated app.
+streamlit==1.69.0
+matplotlib==3.11.2
+python-dotenv==1.2.5

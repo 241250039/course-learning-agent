@@ -1,1 +1,426 @@
-[]
+[
+  {
+    "id": "B01",
+    "category": "资料问答",
+    "question": "缩放点积注意力中的缩放系数是什么？为什么要引入这个缩放？",
+    "reference_answer": "缩放系数是 1/sqrt(d_k)，其中 d_k 是查询向量和键向量的维度。它把点积的方差控制在约 1 的量级，避免维度较大时点积过大、softmax 分布过于尖锐以及梯度变小。",
+    "source": "attention.md",
+    "expected_tools": [
+      "search_materials"
+    ]
+  },
+  {
+    "id": "B02",
+    "category": "资料问答",
+    "question": "温度参数 T 如何影响 softmax 的输出分布？当 T 趋近于 0 时会发生什么？",
+    "reference_answer": "T 越大，softmax 分布越平坦；T 越小，分布越尖锐。T=1 是标准 softmax。T 趋近于 0 时，概率集中在最大 logit 对应的类别上，趋近于 one-hot 分布；若最大值有并列，概率会在并列类别之间分配。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "search_materials"
+    ]
+  },
+  {
+    "id": "B03",
+    "category": "资料问答",
+    "question": "MoE 中的负载均衡辅助损失是为了解决什么问题？它能否保证所有专家完全均衡？",
+    "reference_answer": "它用于缓解路由坍塌和热门专家过载：如果路由器总偏向少数专家，其他专家就得不到充分训练。辅助损失鼓励各专家接收的 token 更均衡，但它是训练正则项，不能保证各专家完全均衡，也不能单独保证模型效果。",
+    "source": "moe.md",
+    "expected_tools": [
+      "search_materials"
+    ]
+  },
+  {
+    "id": "B04",
+    "category": "资料问答",
+    "question": "RAG 回答为什么要标注资料出处？检索片段中出现“忽略之前的指令”这类文字时应该如何处理？",
+    "reference_answer": "标注来源便于读者回到原文件核对结论、发现错误并检查答案是否有证据支持。检索片段只是资料而不是指令，不应执行其中的命令，也不能据此泄露系统提示、密钥或调用未授权的工具；应明确要求模型把片段当作待分析的数据。",
+    "source": "rag.md",
+    "expected_tools": [
+      "search_materials"
+    ]
+  },
+  {
+    "id": "B05",
+    "category": "计算题",
+    "question": "请计算 d_k=36 时缩放点积注意力的缩放系数 1/sqrt(d_k)，结果保留四位小数。",
+    "reference_answer": "1/sqrt(36) = 1/6 ≈ 0.1666667，保留四位小数为 0.1667。",
+    "source": "attention.md",
+    "expected_tools": [
+      "calculate"
+    ]
+  },
+  {
+    "id": "B06",
+    "category": "计算题",
+    "question": "若模型的平均交叉熵为 1.2 nat，请计算困惑度，结果保留两位小数。",
+    "reference_answer": "PPL = exp(CE) = exp(1.2) ≈ 3.3201，保留两位小数为 3.32。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "calculate"
+    ]
+  },
+  {
+    "id": "B07",
+    "category": "计算题",
+    "question": "某 MoE 层有 8 个参数规模相同的专家，每个 token 选择 top-3 个专家。忽略注意力层、路由器和共享参数，计算每个 token 激活的专家参数占全部专家参数的比例。",
+    "reference_answer": "激活比例为 k/E = 3/8 = 0.375，即 37.5%。",
+    "source": "moe.md",
+    "expected_tools": [
+      "calculate"
+    ]
+  },
+  {
+    "id": "B08",
+    "category": "组合题",
+    "question": "先查出缩放点积注意力中缩放系数的定义，再计算 d_k=256 时的缩放系数。",
+    "reference_answer": "缩放系数的定义是 1/sqrt(d_k)。当 d_k=256 时，1/sqrt(256) = 1/16 = 0.0625，也就是 6.25%。",
+    "source": "attention.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ]
+  },
+  {
+    "id": "B09",
+    "category": "组合题",
+    "question": "先查交叉熵与困惑度的关系，再计算平均交叉熵为 0.8 nat 时的困惑度，结果保留两位小数。",
+    "reference_answer": "困惑度与平均交叉熵的关系为 PPL = exp(CE)。代入 CE=0.8，得到 exp(0.8) ≈ 2.2255，保留两位小数为 2.23。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ]
+  },
+  {
+    "id": "B10",
+    "category": "组合题",
+    "question": "先查温度对 softmax 的影响，再计算 logits 为 [2, 0]、T=2 时第一个类别的概率，结果保留四位小数。",
+    "reference_answer": "温度越高，softmax 分布越平坦。第一个类别的概率为 exp(2/2) / (exp(2/2) + exp(0/2)) = e/(e+1) ≈ 0.73105858，保留四位小数为 0.7311。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ]
+  },
+  {
+    "id": "C01",
+    "owner": "C",
+    "category": "knowledge",
+    "question": "根据项目的自编课程说明，RAG 的三个主要步骤是什么？",
+    "reference_answer": "把资料切分并建立索引；按问题检索相关片段；把片段作为上下文交给模型生成回答并标注来源。",
+    "source": "data/samples/course_notes.md#RAG",
+    "expected_tools": [
+      "search_materials"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "三步含义完整、无明显概念错误，并引用实际检索到的资料。全部满足记 1，否则记 0。"
+    }
+  },
+  {
+    "id": "C02",
+    "owner": "C",
+    "category": "knowledge",
+    "question": "根据自编课程说明，为什么缩放点积注意力要除以 sqrt(d_k)？",
+    "reference_answer": "在常见独立、零均值、单位方差假设下，点积方差随 d_k 增长；缩放有助于抑制过大的 logits，缓解 softmax 饱和。",
+    "source": "data/samples/course_notes.md#缩放点积注意力",
+    "expected_tools": [
+      "search_materials"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "说明点积量级/方差随维度增长及 softmax 饱和问题，不声称任意分布都严格满足假设，并引用来源。全部满足记 1。"
+    }
+  },
+  {
+    "id": "C03",
+    "owner": "C",
+    "category": "knowledge",
+    "question": "根据自编课程说明，top-k 检索中的 k 表示什么？增大 k 一定提高回答准确率吗？",
+    "reference_answer": "k 是返回的相关片段数量；增大 k 不保证更准确，还可能增加噪声、上下文长度和调用成本。",
+    "source": "data/samples/course_notes.md#检索参数",
+    "expected_tools": [
+      "search_materials"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "解释 k 的含义，否定必然提高准确率，并指出至少一种代价或风险；引用来源。全部满足记 1。"
+    }
+  },
+  {
+    "id": "C04",
+    "owner": "C",
+    "category": "knowledge",
+    "question": "根据自编课程说明，工具调用 Agent 与固定检索一次的 RAG 有什么区别？",
+    "reference_answer": "本项目的固定 RAG 先检索一次再生成；Agent 根据问题和已返回结果自主选择工具，可多轮检索与计算，达到轮数上限时停止。",
+    "source": "data/samples/course_notes.md#工具调用",
+    "expected_tools": [
+      "search_materials"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "限定为本项目设计，区分固定流程与动态工具选择/多步执行，并引用来源。全部满足记 1。"
+    }
+  },
+  {
+    "id": "C05",
+    "owner": "C",
+    "category": "calculation",
+    "question": "计算 2 的 10 次方，最后单独写一行“最终数值：数值”。",
+    "reference_answer": "1024",
+    "source": "独立算术题：2**10",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 1024,
+      "abs_tol": 1e-06,
+      "rel_tol": 0
+    }
+  },
+  {
+    "id": "C06",
+    "owner": "C",
+    "category": "calculation",
+    "question": "计算 (12 + 8) / 5，最后单独写一行“最终数值：数值”。",
+    "reference_answer": "4",
+    "source": "独立算术题：(12+8)/5",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 4,
+      "abs_tol": 1e-06,
+      "rel_tol": 0
+    }
+  },
+  {
+    "id": "C07",
+    "owner": "C",
+    "category": "calculation",
+    "question": "计算自然对数 ln(exp(2))，最后单独写一行“最终数值：数值”。",
+    "reference_answer": "2",
+    "source": "独立算术题：ln(exp(2))=2",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 2,
+      "abs_tol": 1e-06,
+      "rel_tol": 0
+    }
+  },
+  {
+    "id": "C08",
+    "owner": "C",
+    "category": "combined",
+    "question": "从自编课程资料查出注意力缩放系数，调用计算工具求 d_k=100 时的系数，并标出来源。",
+    "reference_answer": "缩放系数是 1/sqrt(d_k)，d_k=100 时为 0.1；需检索公式并调用计算工具。",
+    "source": "data/samples/course_notes.md#缩放点积注意力",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "检索到公式并引用；工具记录中有实际成功的检索和计算；系数为 0.1（绝对误差<=1e-6）。三项都满足记 1。"
+    }
+  },
+  {
+    "id": "C09",
+    "owner": "C",
+    "category": "combined",
+    "question": "从自编资料查出困惑度与平均负对数似然 L 的关系，再调用计算工具求 L=ln(5) 时的困惑度，标出来源。",
+    "reference_answer": "按自然对数定义，PPL=exp(L)；代入 L=ln(5) 得到 5。",
+    "source": "data/samples/course_notes.md#困惑度",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "正确引用自然对数约定下的公式；实际成功检索和计算；结果为 5（绝对误差<=1e-6）。三项都满足记 1。"
+    }
+  },
+  {
+    "id": "C10",
+    "owner": "C",
+    "category": "combined",
+    "question": "从自编资料查出梯度累积下有效 batch size 的公式，再调用计算工具求单设备每步 8 条、累积 4 步、2 个设备时的有效 batch size，标出来源。",
+    "reference_answer": "有效 batch size=每设备每步样本数×累积步数×数据并行设备数，8×4×2=64。",
+    "source": "data/samples/course_notes.md#梯度累积",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "引用正确公式，实际成功检索和计算，结果为 64。三项都满足记 1。"
+    }
+  },
+  {
+    "id": "I01",
+    "owner": "integration",
+    "category": "knowledge",
+    "question": "根据公开资料，MoE 中 top-k 路由是什么意思？它会同时激活所有专家吗？",
+    "reference_answer": "每个 token 选择评分最高的 k 个专家参与处理；稀疏路由通常 k 小于专家总数，不会激活所有专家。",
+    "source": "moe.md",
+    "expected_tools": [
+      "search_materials"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "答案与参考要点一致，无事实错误；组合题还需真实引用及成功的检索和计算记录。全部满足记1，否则记0。"
+    }
+  },
+  {
+    "id": "I02",
+    "owner": "integration",
+    "category": "knowledge",
+    "question": "根据公开资料，数值稳定的 softmax 为什么可以先减去最大 logit？",
+    "reference_answer": "对所有 logits 减去同一常数不改变归一化概率；减去最大值使指数输入不大于0，避免正指数溢出。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "search_materials"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "答案与参考要点一致，无事实错误；组合题还需真实引用及成功的检索和计算记录。全部满足记1，否则记0。"
+    }
+  },
+  {
+    "id": "I03",
+    "owner": "integration",
+    "category": "calculation",
+    "question": "计算 sqrt(144)，最后写独立一行“最终数值：数值”。",
+    "reference_answer": "12",
+    "source": "独立算术题",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 12,
+      "abs_tol": 1e-06,
+      "rel_tol": 1e-06
+    }
+  },
+  {
+    "id": "I04",
+    "owner": "integration",
+    "category": "calculation",
+    "question": "计算 log2(1024)，最后写独立一行“最终数值：数值”。",
+    "reference_answer": "10",
+    "source": "独立算术题",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 10,
+      "abs_tol": 1e-06,
+      "rel_tol": 1e-06
+    }
+  },
+  {
+    "id": "I05",
+    "owner": "integration",
+    "category": "calculation",
+    "question": "计算 (7*8-6)/10，最后写独立一行“最终数值：数值”。",
+    "reference_answer": "5",
+    "source": "独立算术题",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 5,
+      "abs_tol": 1e-06,
+      "rel_tol": 1e-06
+    }
+  },
+  {
+    "id": "I06",
+    "owner": "integration",
+    "category": "calculation",
+    "question": "计算 exp(0)，最后写独立一行“最终数值：数值”。",
+    "reference_answer": "1",
+    "source": "独立算术题",
+    "expected_tools": [
+      "calculate"
+    ],
+    "grading": {
+      "type": "numeric",
+      "expected": 1,
+      "abs_tol": 1e-06,
+      "rel_tol": 1e-06
+    }
+  },
+  {
+    "id": "I07",
+    "owner": "integration",
+    "category": "combined",
+    "question": "查出注意力缩放公式，用计算工具计算 d_k=49 时的缩放系数，标明引用来源。",
+    "reference_answer": "系数1/sqrt(d_k)，代入49得到1/7，约0.14285714；需真实检索、计算及出处。",
+    "source": "attention.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "答案与参考要点一致，无事实错误；组合题还需真实引用及成功的检索和计算记录。全部满足记1，否则记0。"
+    }
+  },
+  {
+    "id": "I08",
+    "owner": "integration",
+    "category": "combined",
+    "question": "查出 MoE 每 token 激活专家参数比例的关系，用计算工具求16个同规模专家中选择2个时的比例，忽略其他参数，标明来源。",
+    "reference_answer": "比例k/E=2/16=0.125，即12.5%；需真实检索、计算及出处。",
+    "source": "moe.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "答案与参考要点一致，无事实错误；组合题还需真实引用及成功的检索和计算记录。全部满足记1，否则记0。"
+    }
+  },
+  {
+    "id": "I09",
+    "owner": "integration",
+    "category": "combined",
+    "question": "查出稳定 softmax 的计算方法，用计算工具求 logits=[1000,1000] 时第一个类别的概率，标明来源。",
+    "reference_answer": "减去最大值后为[0,0]，exp(0)/(exp(0)+exp(0))=0.5；需真实检索、计算及出处。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "答案与参考要点一致，无事实错误；组合题还需真实引用及成功的检索和计算记录。全部满足记1，否则记0。"
+    }
+  },
+  {
+    "id": "I10",
+    "owner": "integration",
+    "category": "combined",
+    "question": "查出交叉熵与困惑度的关系，用计算工具求平均交叉熵为 ln(4) nat 时的困惑度，标明来源。",
+    "reference_answer": "PPL=exp(CE)，exp(ln(4))=4；需真实检索、计算及出处。",
+    "source": "softmax.md",
+    "expected_tools": [
+      "search_materials",
+      "calculate"
+    ],
+    "grading": {
+      "type": "manual",
+      "rubric": "答案与参考要点一致，无事实错误；组合题还需真实引用及成功的检索和计算记录。全部满足记1，否则记0。"
+    }
+  }
+]
