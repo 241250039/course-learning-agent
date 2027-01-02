@@ -1,1 +1,69 @@
-[]
+[
+  {
+    "id": "C01", "owner": "C", "category": "knowledge",
+    "question": "根据项目的自编课程说明，RAG 的三个主要步骤是什么？",
+    "reference_answer": "把资料切分并建立索引；按问题检索相关片段；把片段作为上下文交给模型生成回答并标注来源。",
+    "source": "data/samples/course_notes.md#RAG", "expected_tools": ["search_materials"],
+    "grading": {"type": "manual", "rubric": "三步含义完整、无明显概念错误，并引用实际检索到的资料。全部满足记 1，否则记 0。"}
+  },
+  {
+    "id": "C02", "owner": "C", "category": "knowledge",
+    "question": "根据自编课程说明，为什么缩放点积注意力要除以 sqrt(d_k)？",
+    "reference_answer": "在常见独立、零均值、单位方差假设下，点积方差随 d_k 增长；缩放有助于抑制过大的 logits，缓解 softmax 饱和。",
+    "source": "data/samples/course_notes.md#缩放点积注意力", "expected_tools": ["search_materials"],
+    "grading": {"type": "manual", "rubric": "说明点积量级/方差随维度增长及 softmax 饱和问题，不声称任意分布都严格满足假设，并引用来源。全部满足记 1。"}
+  },
+  {
+    "id": "C03", "owner": "C", "category": "knowledge",
+    "question": "根据自编课程说明，top-k 检索中的 k 表示什么？增大 k 一定提高回答准确率吗？",
+    "reference_answer": "k 是返回的相关片段数量；增大 k 不保证更准确，还可能增加噪声、上下文长度和调用成本。",
+    "source": "data/samples/course_notes.md#检索参数", "expected_tools": ["search_materials"],
+    "grading": {"type": "manual", "rubric": "解释 k 的含义，否定必然提高准确率，并指出至少一种代价或风险；引用来源。全部满足记 1。"}
+  },
+  {
+    "id": "C04", "owner": "C", "category": "knowledge",
+    "question": "根据自编课程说明，工具调用 Agent 与固定检索一次的 RAG 有什么区别？",
+    "reference_answer": "本项目的固定 RAG 先检索一次再生成；Agent 根据问题和已返回结果自主选择工具，可多轮检索与计算，达到轮数上限时停止。",
+    "source": "data/samples/course_notes.md#工具调用", "expected_tools": ["search_materials"],
+    "grading": {"type": "manual", "rubric": "限定为本项目设计，区分固定流程与动态工具选择/多步执行，并引用来源。全部满足记 1。"}
+  },
+  {
+    "id": "C05", "owner": "C", "category": "calculation",
+    "question": "计算 2 的 10 次方，最后单独写一行“最终数值：数值”。",
+    "reference_answer": "1024", "source": "独立算术题：2**10", "expected_tools": ["calculate"],
+    "grading": {"type": "numeric", "expected": 1024, "abs_tol": 0.000001, "rel_tol": 0}
+  },
+  {
+    "id": "C06", "owner": "C", "category": "calculation",
+    "question": "计算 (12 + 8) / 5，最后单独写一行“最终数值：数值”。",
+    "reference_answer": "4", "source": "独立算术题：(12+8)/5", "expected_tools": ["calculate"],
+    "grading": {"type": "numeric", "expected": 4, "abs_tol": 0.000001, "rel_tol": 0}
+  },
+  {
+    "id": "C07", "owner": "C", "category": "calculation",
+    "question": "计算自然对数 ln(exp(2))，最后单独写一行“最终数值：数值”。",
+    "reference_answer": "2", "source": "独立算术题：ln(exp(2))=2", "expected_tools": ["calculate"],
+    "grading": {"type": "numeric", "expected": 2, "abs_tol": 0.000001, "rel_tol": 0}
+  },
+  {
+    "id": "C08", "owner": "C", "category": "combined",
+    "question": "从自编课程资料查出注意力缩放系数，调用计算工具求 d_k=100 时的系数，并标出来源。",
+    "reference_answer": "缩放系数是 1/sqrt(d_k)，d_k=100 时为 0.1；需检索公式并调用计算工具。",
+    "source": "data/samples/course_notes.md#缩放点积注意力", "expected_tools": ["search_materials", "calculate"],
+    "grading": {"type": "manual", "rubric": "检索到公式并引用；工具记录中有实际成功的检索和计算；系数为 0.1（绝对误差<=1e-6）。三项都满足记 1。"}
+  },
+  {
+    "id": "C09", "owner": "C", "category": "combined",
+    "question": "从自编资料查出困惑度与平均负对数似然 L 的关系，再调用计算工具求 L=ln(5) 时的困惑度，标出来源。",
+    "reference_answer": "按自然对数定义，PPL=exp(L)；代入 L=ln(5) 得到 5。",
+    "source": "data/samples/course_notes.md#困惑度", "expected_tools": ["search_materials", "calculate"],
+    "grading": {"type": "manual", "rubric": "正确引用自然对数约定下的公式；实际成功检索和计算；结果为 5（绝对误差<=1e-6）。三项都满足记 1。"}
+  },
+  {
+    "id": "C10", "owner": "C", "category": "combined",
+    "question": "从自编资料查出梯度累积下有效 batch size 的公式，再调用计算工具求单设备每步 8 条、累积 4 步、2 个设备时的有效 batch size，标出来源。",
+    "reference_answer": "有效 batch size=每设备每步样本数×累积步数×数据并行设备数，8×4×2=64。",
+    "source": "data/samples/course_notes.md#梯度累积", "expected_tools": ["search_materials", "calculate"],
+    "grading": {"type": "manual", "rubric": "引用正确公式，实际成功检索和计算，结果为 64。三项都满足记 1。"}
+  }
+]

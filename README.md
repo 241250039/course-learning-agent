@@ -16,16 +16,17 @@
 针对课程知识查询和公式计算场景，构建可以自主选择工具的学习助手，
 通过检索课程资料、调用计算工具和整合工具结果回答问题。
 
-**当前状态：已初始化项目框架，核心功能与实验尚未实现。**
-当前页面只展示开发状态，不会调用模型。本文中的功能描述为实现计划，不代表已有实验结论。
+**当前状态：C 的界面与评测模块已实现，A/B 的模型和工具仍待实现、联调。**
+默认演示模式可以查看聊天、来源和工具记录，不调用模型。关闭演示后接入真实接口，不会自动回退演示。
+已提供 C 的 10 道评测题和自编资料；尚无正式模型实验结果。
+详细接口、评测和交接说明见 [成员 C 使用与联调文档](docs/C_HANDOFF.md)。
 
-## 计划功能
+## 功能与实现状态
 
-- 课程问答：检索指定资料，回答时展示文件名、PDF 页码或文本片段编号。
-- 数值计算：通过白名单数学工具计算，避免直接执行任意代码。
-- 多步任务：根据问题组合资料检索和计算工具。
-- 网页展示：展示回答、资料来源、工具名称、参数、结果及状态。
-- 异常处理：处理检索无结果、参数错误、模型接口失败和工具调用超限。
+- 已实现：网页聊天、三种回答方式切换、来源/工具记录展示、会话隔离与导出。
+- 已实现：三组对照评测入口、逐题记录、数值评分、人工复核、指标和图表导出。
+- 已实现：评测 JSON 查看与复核 CSV 导入；演示数据排除正式统计。
+- 待 A/B 实现：真实模型调用、资料检索、白名单计算和多步 Agent 循环。
 
 首版支持 TXT、Markdown、可提取文字的 PDF；暂不处理扫描件 OCR，不训练模型。
 演示问题：“查出资料中注意力缩放系数的定义，并计算维度为 64 时的系数。”
@@ -45,13 +46,17 @@
 ## 系统设计与接口约定
 
 处理流程：用户提问 → 模型选择工具 → 程序执行 → 结果返回模型 → 继续调用或生成回答。
-每次提问最多允许 5 轮工具调用；界面显示工具执行记录，不要求输出模型内部推理过程。
+默认最多允许 5 轮工具调用；界面可调整上限，由 A 的 Agent 执行约束。
+界面显示工具执行记录，不要求输出模型内部推理过程。当前每道问题独立处理，聊天历史不作为模型上下文。
 
 1. `search_materials(query, top_k=3)` 返回片段列表。每个片段包含
    `text`、`source`、`page`（无页码时为 null）、`chunk_id`、`score`。
 2. `calculate(expression)` 返回 `{"ok": true, "value": 0, "error": null}`
    或 `{"ok": false, "value": null, "error": "错误说明"}`。
 3. `run_agent(question, max_steps=5)` 返回 `answer`、`sources` 和 `tool_calls`。
+   建议另外返回实际 `model` 和真实 `model_calls`；未报告调用次数会保留为未知。
+4. `call_model(messages, tools=None)` 返回含 `answer` 或 `content` 的字典（推荐）、非空字符串或 ChatCompletion。
+   `tools=None` 时不启用模型工具调用，基线封装应只执行一次模型请求。
 
 接口实现前，A、C 可以按上述格式使用模拟数据同步开发。B 完成工具、A 完成模型接口后进行 Agent 联调；完整流程跑通后再执行正式评测。
 
@@ -63,23 +68,31 @@ course-learning-agent/
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
-├── app.py                  # C：界面入口，目前仅展示初始化状态
+├── app.py                  # C：聊天界面、来源/工具记录与评测结果查看
+├── .streamlit/config.toml  # 页面主题
+├── requirements-dev.txt   # 测试依赖
+├── requirements-c.txt     # C 的独立运行依赖
+├── pytest.ini
 ├── src/
 │   ├── __init__.py
 │   ├── llm_client.py       # A：模型调用封装
 │   ├── agent.py            # A：Agent 循环
 │   ├── retriever.py        # B：资料读取、切分与检索
 │   └── tools.py            # B：计算工具
-├── data/samples/           # 可公开的示例资料
+├── data/samples/           # 含可公开的自编 course_notes.md
 ├── evaluation/
-│   ├── evaluate.py        # C：批量评测入口
-│   └── questions.json     # 正式评测题，当前为空
-└── results/                # 评测结果与图表，当前无结果
+│   ├── backends.py        # C：A/B 接口适配与独立演示
+│   ├── core.py            # C：评分、人工复核和统计
+│   ├── evaluate.py        # C：批量评测与报告命令
+│   └── questions.json     # C01–C10；全组需补齐 30 题
+├── docs/C_HANDOFF.md       # C 使用说明及接口交接
+├── tests/                  # 离线评测逻辑与界面交互测试
+└── results/                # 运行后生成，当前无正式结果
 ```
 
 ## 环境配置与运行
 
-以下为计划使用的开发命令；依赖尚未安装验证，完成联调后需记录实际版本并固定依赖。
+以下命令用于本地开发；C 的验证环境和范围见下方“验证”。完整模型依赖仍需 A/B 联调后确认。
 在仓库根目录执行：
 
 ```bash
@@ -98,7 +111,7 @@ Windows PowerShell 激活环境：
 .\.venv\Scripts\Activate.ps1
 ```
 
-安装依赖并启动占位页面：
+安装依赖并启动页面：
 
 ```bash
 python -m pip install -r requirements.txt
@@ -106,13 +119,16 @@ python -m streamlit run app.py
 ```
 
 在 VS Code 资源管理器中复制 `.env.example` 为 `.env`，按所选服务填写配置。
-目前代码尚未加载配置或调用 API；A 实现模型接口时需接入环境变量加载。
+界面与评测入口会尝试加载根目录 `.env`，默认演示不使用 API。
+A 实现模型接口时需使用对应配置；真实模式下三种实验应保持同一模型和生成参数。
 真实密钥只放本地，不能提交到公开仓库。
 
 ## 评测方案与实验结果
 
 计划准备 30 道正式评测题：10 道资料问答、10 道计算题、10 道组合题。
-题目字段包括 `id`、`category`、`question`、`reference_answer`、`source`、`expected_tools`。
+题目字段包括 `id`、`category`、`question`、`reference_answer`、`source`、`expected_tools`、`grading`。
+当前有 C 的 4 道知识、3 道计算、3 道组合题；A/B 需共同补齐其余 20 题。
+只索引资料目录，不允许将题库、参考答案或评测日志加入检索库。
 调试题与正式评测题分开，正式评测前固定题目和评分标准。
 
 同一个模型比较三种方式：
@@ -127,7 +143,40 @@ python -m streamlit run app.py
 计算题按数值误差判断，概念题按预先制定的要点评分，并交叉复核。
 日志保留模型名称、参数、运行时间与评分依据。
 
-**当前无实验结果，待实现后填写真实指标、截图和失败案例。**
+知识题与组合题人工复核，纯数值题按明确的最终数值行评分；无法明确识别时进入人工复核。
+全部评分结束前不输出总正确率。组合题完成率同时要求正确回答、实际引用和必要工具成功执行。
+失败请求在总正确率中计 0 分；耗时只统计成功请求，需同时报告执行成功率。
+模型调用数未知时不填 0，不以工具调用数代替。
+
+```bash
+# 演示运行：不调用 API，不产生正式评分
+python -m evaluation.evaluate run --demo
+
+# 真实运行：必须先完成 A/B 模块；可能产生 API 费用
+python -m evaluation.evaluate run
+
+# 复制生成的 review_template.csv，填写评分人、0/1 分数和依据，再生成新报告
+python -m evaluation.evaluate report results/你的运行目录/run.json --reviews reviews.csv --output results/reviewed-01
+```
+
+每次运行在 results 创建独立目录，导出 run.json、summary.csv、review_template.csv、report.md。
+真实运行另生成 comparison.svg。逐题保存记录，中断时可排查；不自动重试或续跑。
+网页“评测结果”支持上传 run.json 查看及导入复核 CSV。
+
+**当前没有正式模型实验结果；不能将演示记录、离线测试或接口未实现的报错当作模型效果。**
+
+## 验证
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+离线测试覆盖评分、演示隔离、接口适配、错误计分、复核导入、报告与聊天交互。
+不使用真实 API。完整三模式实验、30 题和真实页面截图需在 A/B 接入后完成。
+已验证：Python 3.13.5、Streamlit 1.69.0、matplotlib 3.11.2、pytest 9.2.0，25 项测试通过。
+Python 3.11 为团队目标环境，仍待最终联调验证；浏览器截图检查因预览连接超时未完成。
+只开发 C 时可用 `python -m pip install -r requirements-c.txt` 安装独立依赖。
 
 ## 协作与提交
 
