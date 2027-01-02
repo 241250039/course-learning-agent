@@ -2,197 +2,194 @@
 
 ## 小组成员与分工
 
-| 姓名 | 学号 | 负责内容 |
+| 姓名 | 学号 | 主要负责内容 |
 |---|---|---|
-| 成员 A（待填写） | 待填写 | 模型接口、Agent 主流程、工具调用与异常处理 |
-| 成员 B（待填写） | 待填写 | 资料整理、文档切分与检索、来源标注、计算工具 |
-| 成员 C（待填写） | 待填写 | Streamlit 界面、评测脚本、实验结果汇总与文档整合 |
+| 成员 A（待填写） | 待填写 | 模型接口、Agent 循环、工具选择和异常处理 |
+| 成员 B（待填写） | 待填写 | 资料读取与检索、安全计算工具、公开示例资料、B01–B10 评测题 |
+| 成员 C（待填写） | 待填写 | 网页界面、评测与复核、实验结果展示、C01–C10 评测题及整体联调 |
 
-每人准备 10 道评测题，补充本人模块的说明，并参与代码检查和最终运行验证。
+I01–I10 为整合阶段补充的题目，未冒记为某位成员独立完成。
+提交课程作业前请填写真实姓名、学号，并由三位成员核对分工和引用资料。
 
-## 项目背景与目标
+## 项目背景与功能
 
-本项目是“大模型技术基础”课程大作业，选取 toy agent 方向。
-针对课程知识查询和公式计算场景，构建可以自主选择工具的学习助手，
-通过检索课程资料、调用计算工具和整合工具结果回答问题。
+本项目是“大模型技术基础”课程大作业，选择 toy agent 方向。
+面向课程概念查询、公式理解和数值计算，使用大模型选择本地资料检索和计算工具，
+再根据工具返回结果组织有出处的回答。
 
-**当前状态：C 的界面与评测模块已实现，A/B 的模型和工具仍待实现、联调。**
-默认演示模式可以查看聊天、来源和工具记录，不调用模型。关闭演示后接入真实接口，不会自动回退演示。
-已提供 C 的 10 道评测题和自编资料；尚无正式模型实验结果。
-详细接口、评测和交接说明见 [成员 C 使用与联调文档](docs/C_HANDOFF.md)。
+已整合 A、B、C 的代码，包含：
 
-## 功能与实现状态
+- **学习问答**：ChatGPT 风格侧边栏、历史对话、底部输入、公式展示、资料出处与工具记录。
+- **资料库**：浏览 Markdown、TXT、可提取文字 PDF，检索真实本地资料，不消耗模型 API。
+- **三种模式**：直接问答、固定检索一次的普通 RAG、可多轮自主选择工具的完整 Agent。
+- **评测与展示**：30 道题、逐题日志、数值评分、人工复核、CSV/Markdown/SVG 报告及网页查看。
+- **本地演示**：固定脚本调用真实检索与计算工具，不需要 API；明确标注未调用模型，不计正式成绩。
 
-- 已实现：网页聊天、三种回答方式切换、来源/工具记录展示、会话隔离与导出。
-- 已实现：三组对照评测入口、逐题记录、数值评分、人工复核、指标和图表导出。
-- 已实现：评测 JSON 查看与复核 CSV 导入；演示数据排除正式统计。
-- 待 A/B 实现：真实模型调用、资料检索、白名单计算和多步 Agent 循环。
+**当前验证为离线测试和本地工具联调；没有真实模型实验成绩。**
+用户需要在本地填写模型配置，随后运行真实评测、人工复核并补充实验分析，才能完成最终实验报告。
+聊天历史用于查看与切换，每道问题独立发送给模型；当前不实现跨题对话记忆。
 
-首版支持 TXT、Markdown、可提取文字的 PDF；暂不处理扫描件 OCR，不训练模型。
-演示问题：“查出资料中注意力缩放系数的定义，并计算维度为 64 时的系数。”
+## 快速运行（Windows PowerShell）
 
-## 技术栈
-
-| 模块 | 方案 |
-|---|---|
-| 运行环境 | Python 3.11（目标环境，待联调验证） |
-| 界面 | Streamlit |
-| 模型 | 支持工具调用的模型 API，具体供应商和模型待确定 |
-| 文档读取 | pypdf，以及 Python 文本读取 |
-| 检索 | scikit-learn，字符级 TF-IDF 与余弦相似度 |
-| 日志与数据 | JSON / JSONL |
-| 评测统计 | pandas、matplotlib |
-
-## 系统设计与接口约定
-
-处理流程：用户提问 → 模型选择工具 → 程序执行 → 结果返回模型 → 继续调用或生成回答。
-默认最多允许 5 轮工具调用；界面可调整上限，由 A 的 Agent 执行约束。
-界面显示工具执行记录，不要求输出模型内部推理过程。当前每道问题独立处理，聊天历史不作为模型上下文。
-
-1. `search_materials(query, top_k=3)` 返回片段列表。每个片段包含
-   `text`、`source`、`page`（无页码时为 null）、`chunk_id`、`score`。
-2. `calculate(expression)` 返回 `{"ok": true, "value": 0, "error": null}`
-   或 `{"ok": false, "value": null, "error": "错误说明"}`。
-3. `run_agent(question, max_steps=5)` 返回 `answer`、`sources` 和 `tool_calls`。
-   建议另外返回实际 `model` 和真实 `model_calls`；未报告调用次数会保留为未知。
-4. `call_model(messages, tools=None)` 返回含 `answer` 或 `content` 的字典（推荐）、非空字符串或 ChatCompletion。
-   `tools=None` 时不启用模型工具调用，基线封装应只执行一次模型请求。
-
-接口实现前，A、C 可以按上述格式使用模拟数据同步开发。B 完成工具、A 完成模型接口后进行 Agent 联调；完整流程跑通后再执行正式评测。
-
-## 目录结构
-
-```text
-course-learning-agent/
-├── README.md
-├── requirements.txt
-├── .env.example
-├── .gitignore
-├── app.py                  # C：聊天界面、来源/工具记录与评测结果查看
-├── .streamlit/config.toml  # 页面主题
-├── requirements-dev.txt   # 测试依赖
-├── requirements-c.txt     # C 的独立运行依赖
-├── pytest.ini
-├── src/
-│   ├── __init__.py
-│   ├── llm_client.py       # A：模型调用封装
-│   ├── agent.py            # A：Agent 循环
-│   ├── retriever.py        # B：资料读取、切分与检索
-│   └── tools.py            # B：计算工具
-├── data/samples/           # 含可公开的自编 course_notes.md
-├── evaluation/
-│   ├── backends.py        # C：A/B 接口适配与独立演示
-│   ├── core.py            # C：评分、人工复核和统计
-│   ├── evaluate.py        # C：批量评测与报告命令
-│   └── questions.json     # C01–C10；全组需补齐 30 题
-├── docs/C_HANDOFF.md       # C 使用说明及接口交接
-├── tests/                  # 离线评测逻辑与界面交互测试
-└── results/                # 运行后生成，当前无正式结果
-```
-
-## 环境配置与运行
-
-以下命令用于本地开发；C 的验证环境和范围见下方“验证”。完整模型依赖仍需 A/B 联调后确认。
-在仓库根目录执行：
-
-```bash
-python -m venv .venv
-```
-
-Windows Git Bash 激活环境：
-
-```bash
-source .venv/Scripts/activate
-```
-
-Windows PowerShell 激活环境：
+在项目根目录执行；路径根据本机实际情况调整：
+本套固定依赖要求 **Python 3.12 或以上**，已在你的 Python 3.13.5 环境验证；旧版 Python 3.11 不适用。
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
+Set-Location 'D:\year3\first\largeModel\Lab\project\course-learning-agent'
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m streamlit run app.py
 ```
 
-安装依赖并启动页面：
+浏览器打开终端显示的本地地址，通常为 `http://localhost:8501`。
+创建环境和安装依赖完成之前，请等待，不要提前执行下一条命令。
+直接使用虚拟环境中的 Python，不需要激活脚本或修改 PowerShell 执行策略。
+
+Git Bash 用户可使用：
 
 ```bash
+cd /d/year3/first/largeModel/Lab/project/course-learning-agent
+python -m venv .venv
+source .venv/Scripts/activate
 python -m pip install -r requirements.txt
 python -m streamlit run app.py
 ```
 
-在 VS Code 资源管理器中复制 `.env.example` 为 `.env`，按所选服务填写配置。
-界面与评测入口会尝试加载根目录 `.env`，默认演示不使用 API。
-A 实现模型接口时需使用对应配置；真实模式下三种实验应保持同一模型和生成参数。
-真实密钥只放本地，不能提交到公开仓库。
+无模型配置时默认演示；真实模式绝不会自动回退为演示。
+完整项目请安装 `requirements.txt`；`requirements-c.txt` 只列出界面和报告的部分依赖，不足以运行已整合的检索演示。
 
-## 评测方案与实验结果
+## 真实模型配置
 
-计划准备 30 道正式评测题：10 道资料问答、10 道计算题、10 道组合题。
-题目字段包括 `id`、`category`、`question`、`reference_answer`、`source`、`expected_tools`、`grading`。
-当前有 C 的 4 道知识、3 道计算、3 道组合题；A/B 需共同补齐其余 20 题。
-只索引资料目录，不允许将题库、参考答案或评测日志加入检索库。
-调试题与正式评测题分开，正式评测前固定题目和评分标准。
+若本地尚无 `.env`，复制 `.env.example` 为 `.env`：
 
-同一个模型比较三种方式：
+```powershell
+Copy-Item .env.example .env
+```
 
-| 版本 | 处理方式 |
+已有配置时不要覆盖。用编辑器在 `.env` 中填写：
+
+```dotenv
+LLM_API_KEY=你的密钥
+LLM_BASE_URL=服务商的OpenAI兼容接口地址
+LLM_MODEL=支持工具调用的模型名称
+LLM_TEMPERATURE=0
+MAX_TOOL_STEPS=5
+DEEPSEEK_THINKING=disabled
+COURSE_DATA_DIR=
+```
+
+真实密钥只放本地，`.env` 已被 Git 忽略。网页不提供密钥输入或展示。
+服务商和模型必须支持 Chat Completions 与工具调用；具体可用性需用自己的服务配置验证。
+更改 `.env` 后重启应用，让环境变量重新加载。当前请求超时 40 秒，关闭自动重试；真实模式会产生 API 费用。
+DeepSeek 地址使用原生兼容处理，思考开关仅对该服务生效，默认关闭。
+
+## 系统设计与技术栈
+
+```text
+用户问题
+  ├─ direct：模型直接回答
+  ├─ rag：search_materials → 资料上下文 → 模型回答
+  └─ agent：模型选择工具 → 执行 → 结果回传 → 继续调用或最终回答
+```
+
+| 模块 | 实现 |
 |---|---|
-| 直接问答 | 不提供检索和计算工具 |
-| 普通 RAG | 固定检索后生成回答 |
-| 完整 Agent | 模型自主选择并组合工具 |
+| 语言与界面 | Python、Streamlit，使用原生控件与少量 CSS |
+| 模型请求 | OpenAI SDK 调用兼容服务，统一模型配置 |
+| 文档与检索 | pypdf；字符级 TF-IDF、余弦相似度、资料文件签名缓存 |
+| 计算 | AST 白名单解释，不使用 eval；限定表达式长度、节点数、指数与整数规模 |
+| 数据与结果 | JSON/JSONL 兼容结构、CSV、Markdown、matplotlib SVG |
+| 测试 | pytest、Streamlit AppTest、模拟模型驱动真实本地工具联调 |
 
-记录正确率、组合任务完成率、平均耗时与模型调用次数。
-计算题按数值误差判断，概念题按预先制定的要点评分，并交叉复核。
-日志保留模型名称、参数、运行时间与评分依据。
+Agent 返回 `answer`、`sources`、`tool_calls`、`status`、`model_calls`、`model` 和耗时。
+展示层和评测层保留 config_error/model_error/tool_error/step_limit 等失败状态，不把错误说明当成功回答。
+模型允许在工具出错后修正参数重试，最终状态按每类工具最后一次执行判定，完整错误记录仍保留。
+每轮可请求多个工具。轮数由界面值、本地配置及硬上限 10 共同限制；到上限后再请求一次仅生成答案，因此模型调用次数可能是轮数加一。
 
-知识题与组合题人工复核，纯数值题按明确的最终数值行评分；无法明确识别时进入人工复核。
-全部评分结束前不输出总正确率。组合题完成率同时要求正确回答、实际引用和必要工具成功执行。
-失败请求在总正确率中计 0 分；耗时只统计成功请求，需同时报告执行成功率。
-模型调用数未知时不填 0，不以工具调用数代替。
+## 资料与目录
 
-```bash
-# 演示运行：不调用 API，不产生正式评分
-python -m evaluation.evaluate run --demo
+默认只索引 `data/samples` 中公开的自编资料；私有讲义放到忽略目录 `data/private`，
+在 `.env` 设置 `COURSE_DATA_DIR=data/private` 后使用。扫描 PDF 不支持 OCR。
+**不要将 evaluation、参考答案、实验日志或仓库根目录设置为检索目录。**
+来源包含文件名、页码（PDF 从 1 开始）或片段编号，便于回查；来源存在不代表回答一定正确。
 
-# 真实运行：必须先完成 A/B 模块；可能产生 API 费用
-python -m evaluation.evaluate run
-
-# 复制生成的 review_template.csv，填写评分人、0/1 分数和依据，再生成新报告
-python -m evaluation.evaluate report results/你的运行目录/run.json --reviews reviews.csv --output results/reviewed-01
+```text
+app.py                    # 应用入口
+ui/                       # 会话状态、回答组件、资料/评测页面、样式
+src/agent.py              # A：多轮工具调用
+src/llm_client.py         # A：模型接口与配置
+src/retriever.py          # B：读取、切分、检索与缓存
+src/tools.py              # B：白名单计算
+data/samples/             # 5 份自编公开资料
+evaluation/backends.py    # 三模式适配与无模型演示
+evaluation/core.py        # 题库校验、评分、复核与指标
+evaluation/evaluate.py    # 批量评测和报告命令
+evaluation/questions.json # B 10题 + C 10题 + 整合补充10题
+results/                  # 运行后生成的结果
+tests/                    # 单元、界面和整合测试
+docs/                     # 使用交接、B模块细节、设计与验证说明
 ```
 
-每次运行在 results 创建独立目录，导出 run.json、summary.csv、review_template.csv、report.md。
-真实运行另生成 comparison.svg。逐题保存记录，中断时可排查；不自动重试或续跑。
-网页“评测结果”支持上传 run.json 查看及导入复核 CSV。
+## 实验与评测
 
-**当前没有正式模型实验结果；不能将演示记录、离线测试或接口未实现的报错当作模型效果。**
+题库按统一协议读取后分为知识、计算、组合各 10 道。保留 B 原始题目字段，在读取时兼容中文题型并补充明确评分规则。
+补充题编号为 I01–I10，避免与组员原题混淆。正式实验前冻结题库与评分标准，用另外的问题调试提示词。
 
-## 验证
+```powershell
+# 演示流程：30题×3模式；不调用模型，所有记录排除正式成绩
+.\.venv\Scripts\python.exe -m evaluation.evaluate run --demo
 
-```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
+# 真实实验：先在本地配置 .env
+.\.venv\Scripts\python.exe -m evaluation.evaluate run
+
+# 只联调一种模式
+.\.venv\Scripts\python.exe -m evaluation.evaluate run --modes agent
 ```
 
-离线测试覆盖评分、演示隔离、接口适配、错误计分、复核导入、报告与聊天交互。
-不使用真实 API。完整三模式实验、30 题和真实页面截图需在 A/B 接入后完成。
-已验证：Python 3.13.5、Streamlit 1.69.0、matplotlib 3.11.2、pytest 9.2.0，25 项测试通过。
-Python 3.11 为团队目标环境，仍待最终联调验证；浏览器截图检查因预览连接超时未完成。
-只开发 C 时可用 `python -m pip install -r requirements-c.txt` 安装独立依赖。
+每次在 results 创建独立目录，保存 `run.json`、`review_template.csv`、`summary.csv` 和 `report.md`；
+真实运行还生成 `comparison.svg`。记录题库哈希、提交号、实际模型名称、耗时、调用次数和工具执行结果。
+执行错误计 0 分并返回非零退出码，未知调用次数保留 null。逐题保存记录，中断后可排查，但不自动续跑或重试。
 
-## 协作与提交
+纯数值题按唯一的 `最终数值：数值` 行或纯数字与容差比较；无法明确识别时转人工。
+比例以 0–1 的小数表达。知识题、组合题人工评分，填写评分人和依据。
+组合任务还要求实际来源以及成功的检索、计算记录，不能把工具期望列表当执行证据。
 
-- 三人使用自己的 GitHub 账号提交代码，保持可追踪分工。
-- 建议分别使用 `codex/agent-core`、`codex/retrieval-tools`、`codex/ui-evaluation` 分支，通过 Pull Request 检查后合并到 `main`。
-- 开发前同步主分支；不要提交虚拟环境、真实密钥、无关大文件或未经允许公开的讲义。
-- 提交课程作业前，确认公开仓库主分支可以按 README 在新环境中运行。
-- 最终提交仓库链接至 Moodle。截止时间：2027 年 1 月 8 日 23:59。
+复制 `review_template.csv` 为 `reviews.csv`，填写 `score`（0/1）、`reviewer`、`comment`，随后：
 
-## 参考资料与许可证
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.evaluate report results/你的运行目录/run.json --reviews reviews.csv --output results/reviewed-01
+```
 
-- [Streamlit 文档](https://docs.streamlit.io/)
-- [scikit-learn 文档](https://scikit-learn.org/stable/)
-- [pypdf 文档](https://pypdf.readthedocs.io/)
-- 待补充：实际使用的模型名称、服务商、文档链接与适用条款。
-- 待补充：参考论文、引用代码、预训练模型及数据来源与许可证。
+网页“实验评测”可导入 run.json 和复核 CSV，预览并下载复核结果。
+全部题目评分前不报告总正确率；已评分子集正确率不能替代总正确率。
+耗时统计只含成功请求，需同时报告执行成功率；模型调用数还要看覆盖率。
+组合任务完成率与纯数值正确率口径不同，解释结果时必须说明。
 
-本项目自身许可证待小组确定；公开仓库不等于已授予任意使用许可。
-公开示例应使用自编或获得授权的资料。
+**正式实验结果：待用户配置模型后运行。当前不提供虚构指标，也不把脚本演示或单元测试当模型效果。**
+提交报告时补充真实对照表、成功/失败案例、小题库与单次运行的局限，不预设 Agent 一定优于基线。
+
+## 验证与协作
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+离线测试隔离用户配置，不调用真实模型；验证检索、PDF、计算、Agent 协议、界面、评分和报告。
+已验证环境：Windows、Python 3.13.5；具体依赖已固定在 requirements 文件。
+界面使用内置浏览器检查桌面与 390px 手机宽度；设计参考与实际差异见 [设计验证说明](docs/DESIGN_REVIEW.md)。
+详细运行和接口说明见 [整合交接](docs/C_HANDOFF.md)，B 的细节见 [B 模块说明](docs/module-b.md)。
+
+整合保留 `agent-core` 与 `feat/lxm` 的提交历史，并保存原 C 模块提交。
+请在整合分支检查后通过 Pull Request 合入 main；提交课程作业前，确认公开仓库主分支可从新环境复现。
+最终向 Moodle 提交公开仓库链接。课程截止时间：2027 年 1 月 8 日 23:59。
+
+## 参考资料与许可
+
+- [Attention Is All You Need](https://arxiv.org/abs/1706.03762)
+- [Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks](https://arxiv.org/abs/2005.11401)
+- [Switch Transformers](https://arxiv.org/abs/2101.03961)
+- [Streamlit](https://docs.streamlit.io/)、[scikit-learn](https://scikit-learn.org/stable/)、[pypdf](https://pypdf.readthedocs.io/)、[OpenAI Python SDK](https://github.com/openai/openai-python)
+
+公开示例资料为小组自编内容，并非教师讲义。第三方依赖分别遵循其包内许可证，本项目未将其代码复制入仓库。
+项目自身许可证待小组决定；公开不等于已授予任意使用许可。实际模型的服务商、模型名称、服务条款及引用信息需在真实实验后补充。

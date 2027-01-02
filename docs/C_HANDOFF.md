@@ -1,162 +1,71 @@
-# 成员 C：使用与联调说明
+# 整合交接与 C 模块使用
 
-## 已实现范围
+当前入口为 `app.py`，前端组件在 `ui/`；底层调用 A 的 Agent 和模型接口、B 的真实检索和计算。
+旧版仅有 C 占位界面的说明已更新，不再需要等待 A/B 接口实现。
 
-- Streamlit 聊天界面：三种回答模式、演示/真实切换、会话隔离与清空。
-- 回答、资料文件名/页码/片段、工具名称/参数/结果展示，以及会话 JSON 下载。
-- 评测 JSON 查看、人工复核 CSV 导入、统计与正确率图、结果下载。
-- 三种模式的批量评测入口，逐条保存记录，记录题库哈希、提交号、耗时、模型名称和调用数。
-- 保守的数值自动评分、人工复核模板、真实结果汇总及 SVG 对照图。
-- C 负责的 10 道题、逐题参考答案和评分标准，以及可公开的自编资料。
+## 运行与配置
 
-尚未完成整个项目的真实实验：A/B 仍需实现接口，补齐其余 20 道题，联调后运行正式实验、人工复核及截图。
-当前不包含虚构的实验指标。演示响应是固定 UI 素材，不会针对问题生成答案。
+使用根 README 的 PowerShell 命令安装完整 `requirements.txt` 并启动。
+无模型配置时默认演示，固定“注意力缩放系数”案例由脚本调用真实本地工具，但不调用模型、不评估模型能力。
+真实模式从本地 `.env` 读取 API 地址、模型名和密钥；修改后重启应用。
 
-## 本地使用
+页面包括学习问答、资料库、实验评测。新对话、历史切换、模式切换、演示/真实隔离和导出可直接操作。
+模式变化会创建新会话，防止模拟内容混入真实会话；历史只保留在当前浏览器会话中，不持久化到磁盘。
+每道问题独立处理，不把历史对话发送给模型。
 
-在仓库根目录创建/激活虚拟环境，然后：
+## 三种模式
 
-```bash
-python -m pip install -r requirements-c.txt
-python -m streamlit run app.py
+- direct：`src.llm_client.call_model(messages, tools=None)`，单次请求，关闭自动重试。
+- rag：`src.retriever.search_materials(question, top_k=3)`，将片段作为数据交给同一模型回答。
+- agent：`src.agent.run_agent(question, max_steps=5)`，由模型选择检索和计算，可多轮执行。
+
+Agent 输出 `status` 不能丢弃。只有 ok 计成功，config_error/model_error/tool_error/step_limit 等均记执行失败；
+来源、工具执行结果与错误说明仍保留，便于分析。工具纠错后的状态以该工具最后一次执行为准。
+真实模型名来自接口响应，不用本地配置值冒充实际返回模型。
+模型元信息不回传为下一轮 assistant 消息的额外字段。
+
+## 资料和题库
+
+默认 data/samples 共有 5 份自编资料。`COURSE_DATA_DIR` 可指向本地私有资料，但不会自动合并两个目录。
+根 README 和 docs/module-b.md 中有检索参数、PDF 页码、缓存等说明。
+
+30 道题的来源：B01–B10 原样保留；C01–C10 保留原 C 题；I01–I10 为整合时补充。
+B 原题用中文题型且没有 grading，C 的校验器读取时转换为统一题型并应用显式评分规则，不修改 B 题目的内容。
+统一后的知识、计算、组合各 10 道。参考答案和题库只能供评测，不能加入检索索引或模型提示。
+
+纯数值自动判分不从推导中的任意数字提取答案，无法唯一识别最终值就留给人工。
+知识题和组合题用逐题 rubric 人工核对。组合题还检查真实来源和工具执行，不以模型自述代替日志。
+expected_tools 只是题目规范，不是执行记录。
+
+## 评测与复核
+
+```powershell
+.\.venv\Scripts\python.exe -m evaluation.evaluate run --demo
+.\.venv\Scripts\python.exe -m evaluation.evaluate run
 ```
 
-默认开启演示，不需要 API 密钥。三种模式均可查看，但返回的是固定脚本。
-`requirements-c.txt` 只安装 C 所需依赖；全组联调时改用 `requirements.txt`。
-关闭演示后真实调用 A/B；未实现会报错，不会悄悄用演示结果代替。
-聊天记录只用于展示，当前每个问题独立处理，不实现上下文对话。
+第一条仅演示，可验证 90 条记录的导出；第二条须配置模型，可能产生 API 费用。
+各模式使用同一模型、生成参数和正式题集。生成参数与返回模型名必须记录并核对，不能把模型不同的结果说成公平对照。
 
-## A 需要对接的接口
+每次保存独立结果目录。run.json 有 complete、planned_records 等字段；中断或未结束的运行不能当完整题库结果。
+导出 CSV 默认带 UTF-8 BOM，便于电子表格软件读取；来自模型的公式样式文本会转义。
+复制复核模板，填写 score/reviewer/comment 后，用 report 子命令生成新目录，保留原始文件。
+网页也支持上传评测 JSON 与复核 CSV，导出更新后的 JSON。
 
-`src.llm_client.call_model(messages, tools=None)` 应只执行一次模型请求，返回以下格式之一：
+统计口径：
 
-- `{"answer": "回答", "model": "实际模型名称"}`（推荐）；
-- `{"content": "回答", "model": "实际模型名称"}`；
-- 非空字符串（可运行，但模型名称记为 unreported）；
-- OpenAI SDK 的 ChatCompletion 对象。
+- accuracy：全部记录评分后才计算；执行错误作为 0 分计入分母。
+- graded_accuracy：仅已评分记录，不能代表总正确率。
+- execution_success_rate：成功返回有效结果的比例，不等于答案正确率。
+- combined_completion_rate：所有组合题复核后计算。
+- mean_success_seconds：只统计成功请求，需与成功率共同解释。
+- mean_model_calls：仅含已报告次数的成功请求，另列 coverage，未知时不假装是 0。
 
-direct 与 rag 不传工具定义，`tools=None` 代表不启用模型工具调用。
-由 A 负责 API 超时、配置读取、服务商兼容及参数设置。
-如果一次封装调用内自动重试，需扩展模型调用计数约定；当前基线按一次请求统计。
+## 验证边界与最终待办
 
-`src.agent.run_agent(question, max_steps=5)` 返回：
+测试通过模拟模型驱动真实检索和计算工具，覆盖限轮、错误恢复、响应适配、PDF、评分、复核和界面交互。
+测试会隔离本地真实配置，防止无意产生 API 费用。
+浏览器已检查聊天输入、真实资料检索、来源和工具记录、桌面及手机布局。
 
-```python
-{
-    "answer": "回答文本",
-    "sources": [
-        {"text": "引用正文", "source": "文件名", "page": None, "chunk_id": "片段编号", "score": 0.8}
-    ],
-    "tool_calls": [
-        {"name": "calculate", "arguments": {"expression": "3+4"},
-         "result": {"ok": True, "value": 7, "error": None}, "status": "ok"}
-    ],
-    "model_calls": 2,
-    "model": "实际模型名称"
-}
-```
-
-`model_calls` 必须是真实请求次数；未知时省略，C 会保留未知值，不拿工具记录数量代替。
-工具执行失败也保留记录，但不要标为成功。页面只展示可见的工具执行记录，不要求模型内部推理。
-
-所有实验模式使用相同模型、温度等生成配置；A 的 Agent 建议遵守相同最终答案约定。
-纯数值题最后写独立一行 `最终数值：7`（不加单位或 Markdown）。
-其他格式不会误判为错，而是进入人工复核。
-
-## B 需要对接的接口
-
-`src.retriever.search_materials(query, top_k=3)` 返回资料字典列表，字段与上方 sources 一致。
-无结果返回空列表，不要编造来源；文本资料 page 为 None。
-普通 RAG 由 C 的适配层固定检索一次，再调用 A 的模型接口。
-Agent 自主调用 B 的工具由 A 负责，C 不代替 A 实现 Agent 循环。
-
-计算工具仍按根 README 约定返回 ok/value/error，由 A 的 Agent 执行。
-请将 `data/samples/course_notes.md` 纳入资料索引，且只索引资料目录。
-**禁止将 evaluation/questions.json、参考答案、评测日志加入检索库。**
-
-## C 的题目与评分
-
-当前 `evaluation/questions.json` 有 C01–C10：4 道知识、3 道计算、3 道组合。
-为达到全组 10/10/10 的目标，A/B 可共同补充 6 道知识、7 道计算、7 道组合，共 20 道。
-使用不同 ID，保留相同字段结构。新题必须对应现有资料或明确的算术规则。
-
-纯数值题：自动识别唯一的“最终数值”行或纯数字，按绝对/相对误差判断。
-知识题：人工核对要点、事实与引用。组合题：人工同时核对答案、实际来源与成功工具执行。
-expected_tools 是评测期望，不代表真的发生过调用，不能用于生成工具记录。
-直接问答及普通 RAG 也使用同一任务标准；组合题明确要求执行工具，因此必须把答案正确性与完整任务要求区分说明。
-
-人工复核为二元评分：全部满足该题 rubric 记 1，否则记 0。
-自动通过的纯计算题不要求工具调用，评估的是数值正确率；组合题要求工具，是任务完成率。
-正式评测前固定题库和评分规则，另建调试题，避免根据正式题调提示词。
-
-## 批量评测
-
-只验证整个导出流程，不调用 API：
-
-```bash
-python -m evaluation.evaluate run --demo
-```
-
-真实运行（需要 A/B 完成，可能产生模型 API 费用）：
-
-```bash
-python -m evaluation.evaluate run
-```
-
-可以先单独联调某种模式：
-
-```bash
-python -m evaluation.evaluate run --modes direct
-```
-
-每次在 results 下创建独立目录，包含：
-
-- `run.json`：逐题问题、回答、来源、工具记录、状态、分数和元信息；
-- `review_template.csv`：人工评分表，带参考答案与 rubric；
-- `summary.csv`：按模式汇总的指标；
-- `report.md`：报告及案例分析待填项；
-- `comparison.svg`：仅真实运行生成，未完成评分的模式不画正确率。
-
-逐题保存的 run.json 可用于排查中断；complete=false 表示未完整执行，不能当完整题库结果。
-不自动恢复或重试，以免重复消耗 API；需要重新运行时使用新目录。
-执行错误记 0 分并使命令返回非零退出码；错误日志隐藏供应商原始报错以免泄露密钥。
-
-## 人工复核与报告
-
-复制 review_template.csv 为 reviews.csv；保留 id/mode，填写 score（0 或 1）、reviewer、comment。
-建议第二名成员交叉检查。执行错误不能被人工改成正确，演示记录不能评分。
-带 BOM 的 CSV 可直接在常见电子表格软件打开。
-
-```bash
-python -m evaluation.evaluate report results/你的运行目录/run.json --reviews reviews.csv --output results/reviewed-01
-```
-
-输出选择新目录，保留原始记录。也可在网页“评测结果”中上传 run.json 和 reviews.csv 预览，并下载复核后 JSON。
-
-指标口径：
-
-- accuracy：全部题目评分完成后才给总正确率，执行错误在分母内计 0 分；
-- graded_accuracy：仅已评分子集，不可替代总正确率；
-- combined_completion_rate：组合题都复核后计算；
-- execution_success_rate：成功返回有效回答的请求比例，不等于答案正确率；
-- mean_success_seconds：只统计成功请求的耗时，必须同时报告执行成功率；
-- mean_model_calls：仅统计成功请求中已报告的模型调用数，coverage 展示覆盖数。
-
-记录模型名称不同或 unreported 时，不应声称已完成同模型公平对照。
-小题库、单次调用、人工评分都有限制；提交报告需如实注明，不能预设 Agent 优于其他版本。
-
-## 验证与提交前检查
-
-```bash
-python -m pip install -r requirements-dev.txt
-python -m pytest -q
-```
-
-测试只使用构造数据、固定演示或模拟接口，不产生 API 费用。
-本次验证：Python 3.13.5、Streamlit 1.69.0、matplotlib 3.11.2、pytest 9.2.0；25 项测试通过。
-包含文件上传后的结果表与图表分支、聊天演示、模式切换、清空记录及后端未实现提示。
-批量演示导出成功；本地开发服务已启动验证。浏览器预览连接超时，因此没有完成浏览器截图检查。
-团队目标环境 Python 3.11 仍需在最终联调时另行验证。
-正式提交还需要：补齐姓名学号、确认资料公开许可、完成真实联调、扩充 30 题、
-人工复核真实结果、选择失败案例、截图，并在 README 更新实际依赖版本和模型来源。
-真实聊天记录和实验内容在公开前也应检查，避免包含密钥和私人资料。
+仍需小组完成：填写姓名学号；在本地填写模型配置；运行真实实验并人工复核；
+根据真实结果补充对照分析、失败案例和实际服务商许可信息。当前没有付费模型效果成绩。

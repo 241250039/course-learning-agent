@@ -52,6 +52,12 @@ def call_model(messages: list[dict], tools: list[dict] | None = None) -> dict:
 
     options = {"tools": tools, "tool_choice": "auto"} if tools else {}
     try:
+        temperature = float(os.getenv("LLM_TEMPERATURE", "0"))
+        if not 0 <= temperature <= 2:
+            raise ValueError
+    except ValueError:
+        raise ModelError("LLM_TEMPERATURE 应为 0 到 2 的数字。") from None
+    try:
         deepseek = urlsplit(url).hostname == "api.deepseek.com"
     except ValueError:
         raise ModelError("请检查 LLM_BASE_URL 的地址格式。") from None
@@ -60,6 +66,8 @@ def call_model(messages: list[dict], tools: list[dict] | None = None) -> dict:
         if mode not in ("enabled", "disabled"):
             raise ModelError("DEEPSEEK_THINKING 只能填 enabled 或 disabled。")
         options["extra_body"] = {"thinking": {"type": mode}}
+    if not (deepseek and mode == "enabled"):
+        options["temperature"] = temperature
     try:
         with openai.OpenAI(api_key=key, base_url=url, timeout=40, max_retries=0) as client:
             response = client.chat.completions.create(
@@ -76,7 +84,7 @@ def call_model(messages: list[dict], tools: list[dict] | None = None) -> dict:
         calls = [{"type": "function", "id": c.id,
                   "function": {"name": c.function.name, "arguments": c.function.arguments}}
                  for c in message.tool_calls or []]
-        answer = {"role": "assistant", "content": message.content}
+        answer = {"role": "assistant", "content": message.content, "model": response.model}
         # 带工具的请求需保留该字段供后续请求使用，不放入 run_agent 的展示结果。
         if deepseek and tools and getattr(message, "reasoning_content", None) is not None:
             answer["reasoning_content"] = message.reasoning_content

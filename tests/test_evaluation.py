@@ -24,8 +24,12 @@ def fake_runner(mode, question, **kwargs):
 
 def test_c_question_set_has_ten_valid_items():
     questions = validate_questions(json.loads((ROOT / "evaluation/questions.json").read_text(encoding="utf-8")))
-    assert len(questions) == 10
-    assert all(q["owner"] == "C" for q in questions)
+    c_questions = [q for q in questions if q["id"].startswith("C")]
+    assert len(c_questions) == 10
+    assert all(q["owner"] == "C" for q in c_questions)
+    from collections import Counter
+    assert len(questions) == 30
+    assert Counter(q["category"] for q in questions) == {"knowledge": 10, "calculation": 10, "combined": 10}
 
 
 def test_duplicate_question_ids_are_rejected():

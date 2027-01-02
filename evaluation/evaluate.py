@@ -21,7 +21,7 @@ def dump(path, data):
 
 
 def evaluate(questions, modes, *, demo=False, max_steps=5, runner=run_question, checkpoint=None):
-    validate_questions(questions)
+    questions = validate_questions(questions)
     if not modes or len(modes) != len(set(modes)) or any(m not in MODES for m in modes):
         raise ValueError("实验模式无效或重复")
     run = {"schema_version": 1, "demo": demo, "created_at": datetime.now(timezone.utc).isoformat(),
@@ -43,7 +43,10 @@ def evaluate(questions, modes, *, demo=False, max_steps=5, runner=run_question, 
                 response = runner(mode, q["question"], demo=demo, max_steps=max_steps)
                 row.update({key: response.get(key) for key in (
                     "answer", "sources", "tool_calls", "model_calls", "model")})
-                row.update(status="ok", error=None)
+                backend_status = response.get("backend_status", "ok")
+                row.update(status="ok" if backend_status == "ok" else "error",
+                           backend_status=backend_status,
+                           error=None if backend_status == "ok" else response.get("answer"))
             except Exception as exc:
                 row.update(answer="", sources=[], tool_calls=[], status="error", error=public_error(exc),
                            model_calls=None, model=os.getenv("LLM_MODEL", "unreported"))

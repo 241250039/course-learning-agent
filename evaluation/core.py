@@ -4,6 +4,7 @@ import csv
 import io
 import math
 import re
+import copy
 from collections import defaultdict
 
 NUMBER = r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
@@ -13,10 +14,24 @@ CATEGORIES = {"knowledge", "calculation", "combined"}
 def validate_questions(questions):
     if not isinstance(questions, list) or not questions:
         raise ValueError("题库必须是非空 JSON 数组")
+    # 保留 B 原题文件的字段结构，读取时转换为评测器的统一协议。
+    questions = copy.deepcopy(questions)
+    legacy_categories = {"资料问答": "knowledge", "计算题": "calculation", "组合题": "combined"}
+    numeric_rules = {"B05": (0.1667, 0.00005), "B06": (3.32, 0.005), "B07": (0.375, 0.000001)}
     seen = set()
     for q in questions:
         if not isinstance(q, dict):
             raise ValueError("每道题必须是对象")
+        if q.get("category") in legacy_categories:
+            q["category"] = legacy_categories[q["category"]]
+        if "grading" not in q and q.get("id") in {f"B{i:02}" for i in range(1, 11)}:
+            if q["id"] in numeric_rules:
+                expected, tolerance = numeric_rules[q["id"]]
+                q["grading"] = {"type": "numeric", "expected": expected,
+                                "abs_tol": tolerance, "rel_tol": 0}
+            else:
+                q["grading"] = {"type": "manual", "rubric":
+                    "与参考答案要点一致，无明显事实错误；组合题另需实际资料出处及成功的检索、计算记录。全部满足记 1，否则记 0。"}
         for field in ("id", "question", "reference_answer", "source"):
             if not isinstance(q.get(field), str) or not q[field].strip():
                 raise ValueError(f"缺少非空题目字段：{field}")

@@ -1,4 +1,4 @@
-# C runtime. Python 3.13.5 tested; Python 3.11 remains the team target.
+# UI/report dependencies only. Install requirements.txt for the integrated app.
 streamlit==1.69.0
 matplotlib==3.11.2
-python-dotenv>=1,<2
+python-dotenv==1.2.5

@@ -1,0 +1,46 @@
+:root { --course-ink:#172b28; --course-muted:#69726f; --course-green:#174e37; }
+[data-testid="stAppViewContainer"] { background: #fff; }
+[data-testid="stSidebar"] { background:#f1f2f3; border-right:1px solid #e6e8e7; }
+[data-testid="stSidebar"] > div:first-child { padding-top:1.4rem; }
+.stMainBlockContainer { max-width:900px; padding-top:3rem; padding-bottom:5rem; }
+[data-testid="stToolbar"] { visibility:hidden; }
+[data-testid="stExpandSidebarButton"], [data-testid="stCollapseSidebarButton"] { visibility:visible!important; }
+[data-testid="stHeader"] { background:rgba(255,255,255,.96); }
+.course-brand { display:flex; gap:10px; align-items:center; font-size:22px; font-weight:650; color:#172b28; margin:0 0 1.7rem; }
+.course-brand svg { width:27px; height:27px; color:#174e37; flex-shrink:0; }
+.course-topbar { font-size:22px; font-weight:650; padding:7px 0 14px; letter-spacing:-.5px; }
+.course-divider { height:1px; background:#e7e9e8; margin:0 0 1.4rem; }
+.welcome { text-align:center; padding-top:15vh; padding-bottom:1.4rem; }
+.welcome h1 { font-size:32px; font-weight:600; letter-spacing:-1px; margin:0; }
+.welcome p { font-size:15px; color:#69726f; margin-top:14px; }
+.stChatMessage { border-radius:0; background:transparent; padding:1rem 0; }
+.stChatMessage:has(.user-message-marker) { width:fit-content; max-width:88%; margin-left:auto;
+  background:#f0f1f2; border-radius:20px; padding:10px 18px; }
+.stChatMessage:has(.user-message-marker) [data-testid="stChatMessageAvatarUser"],
+.stChatMessage:has(.user-message-marker) [data-testid="stChatMessageAvatarCustom"] { display:none; }
+.user-message-marker { display:none; }
+.stChatMessage:has(.user-message-marker) [data-testid="stMarkdownContainer"] p { margin-bottom:0; }
+[data-testid="stChatMessageAvatarCustom"] { background:#e7f1eb; color:#174e37; }
+.stChatMessage p, .stChatMessage li { font-size:16px; line-height:1.85; }
+.stChatMessage [data-testid="stCaptionContainer"] p { font-size:12px; color:#69726f; line-height:1.6; }
+[data-testid="stExpander"] { border-color:#e2e6e3; border-radius:9px; margin-top:5px; }
+[data-testid="stChatInput"] { border-radius:22px; border:1px solid #d4d9d6; background:#fff; box-shadow:0 2px 10px #00000005; }
+[data-testid="stChatInput"] textarea { font-size:16px; }
+[data-testid="stChatInputSubmitButton"] { border-radius:50%; background:#174e37; color:white; }
+[data-testid="stSidebar"] .stButton button { font-size:14px; text-align:left; justify-content:flex-start; min-height:42px; }
+[class*="st-key-conversation_"] button[kind="primary"] { background:#dce9e0; color:#172b28; border-color:#dce9e0; }
+[data-testid="stSidebar"] .stRadio label { padding:7px 8px; border-radius:8px; }
+[data-testid="stSidebar"] .stRadio label:has(input:checked) { background:#dce9e0; }
+[data-testid="stSidebar"] .stRadio label p { font-size:15px; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { font-size:12px; color:#69726f; }
+button, input, textarea { font-family:inherit; }
+#MainMenu, footer { visibility:hidden; }
+@media (max-width:700px) {
+  .stMainBlockContainer { padding:4rem 1rem 5rem; }
+  .course-topbar { font-size:19px; }
+  .welcome { padding-top:9vh; }
+  .welcome h1 { font-size:26px; }
+  .stChatMessage:has(.user-message-marker) { max-width:94%; }
+  .stChatMessage p, .stChatMessage li { font-size:15px; }
+}
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
